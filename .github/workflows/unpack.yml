@@ -1,26 +1,36 @@
 name: Unpack project
-
 on:
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   unpack:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Unzip and commit
+      - name: Unzip the source
         run: |
+          rm -rf _unz android mac
+          mkdir _unz
           unzip -q EchoFlow-source.zip -d _unz
           cp -r _unz/EchoFlow/android ./android
           cp -r _unz/EchoFlow/mac ./mac
           rm -rf _unz
-          chmod +x mac/make-app.sh
+      - name: Save and start the builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add android mac
-          git commit -m "Add EchoFlow project files"
-          git push
+          git config user.email "actions@github.com"
+          git add -A android mac
+          if git diff --cached --quiet; then
+            echo "Nothing changed"
+          else
+            git commit -m "Update EchoFlow source"
+            git push
+          fi
+          gh workflow run android.yml
+          gh workflow run mac.yml
