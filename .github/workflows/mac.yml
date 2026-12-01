@@ -1,0 +1,35 @@
+name: Build Mac app
+
+on:
+  push:
+    paths:
+      - "mac/**"
+      - ".github/workflows/mac.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build EchoFlow.app
+        working-directory: mac
+        run: |
+          chmod +x make-app.sh
+          ./make-app.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EchoFlow-Mac
+          path: mac/EchoFlow-Mac.zip
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mac-${{ github.run_number }}
+          name: EchoFlow Mac ${{ github.run_number }}
+          files: mac/EchoFlow-Mac.zip
