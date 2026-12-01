@@ -3,7 +3,7 @@ name: Build EchoFlow
 on:
   push:
     paths:
-      - "EchoFlow-source.zip"
+      - "*.zip"
   workflow_dispatch:
 
 permissions:
@@ -14,9 +14,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Unzip the source
-        run: unzip -q EchoFlow-source.zip -d _src
+      - name: Unzip the newest source zip
+        run: |
+          best=""; bt=0
+          for f in *.zip; do
+            t=$(git log -1 --format=%ct -- "$f")
+            if [ "$t" -gt "$bt" ]; then bt=$t; best="$f"; fi
+          done
+          echo "Using: $best"
+          unzip -q "$best" -d _src
 
       - uses: actions/setup-java@v4
         with:
@@ -46,9 +55,18 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Unzip the source
-        run: unzip -q EchoFlow-source.zip -d _src
+      - name: Unzip the newest source zip
+        run: |
+          best=""; bt=0
+          for f in *.zip; do
+            t=$(git log -1 --format=%ct -- "$f")
+            if [ "$t" -gt "$bt" ]; then bt=$t; best="$f"; fi
+          done
+          echo "Using: $best"
+          unzip -q "$best" -d _src
 
       - name: Build EchoFlow.app
         working-directory: _src/EchoFlow/mac
@@ -78,3 +96,4 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: EchoFlow build ${{ github.run_number }}
           files: dist/*
+          
