@@ -1,0 +1,80 @@
+name: Build EchoFlow
+
+on:
+  push:
+    paths:
+      - "EchoFlow-source.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip the source
+        run: unzip -q EchoFlow-source.zip -d _src
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept Android licenses
+        run: yes | sdkmanager --licenses || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build APK
+        working-directory: _src/EchoFlow/android
+        run: gradle assembleRelease -PversionCode=$(( ${{ github.run_number }} + 100 )) --no-daemon
+
+      - name: Rename APK
+        run: cp _src/EchoFlow/android/app/build/outputs/apk/release/app-release.apk EchoFlow.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EchoFlow-Android
+          path: EchoFlow.apk
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip the source
+        run: unzip -q EchoFlow-source.zip -d _src
+
+      - name: Build EchoFlow.app
+        working-directory: _src/EchoFlow/mac
+        run: |
+          chmod +x make-app.sh
+          ./make-app.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EchoFlow-Mac
+          path: _src/EchoFlow/mac/EchoFlow-Mac.zip
+
+  release:
+    needs: [android, mac]
+    if: ${{ !cancelled() && (needs.android.result == 'success' || needs.mac.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: EchoFlow-*
+          merge-multiple: true
+          path: dist
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: EchoFlow build ${{ github.run_number }}
+          files: dist/*
